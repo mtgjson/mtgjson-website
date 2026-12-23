@@ -28,7 +28,7 @@
     "generate:types": "node ./node_modules/.bin/babel-node ./util/generate-types.js"
   },
   "dependencies": {
-    "axios": "^1.7.7",
+    "axios": "^1.23.0",
     "pinia": "^4.1.0"
   },
   "devDependencies": {
