@@ -2,7 +2,7 @@
  * Generate pages data
  *
  * Iterate through the markdown files, convert them to HTML and
- * use Cheerio to walk through the anchors.
+ * use htmlparser2 and css-select to walk through the anchors.
  *
  * This is an implementation based off of the package
  * vitepress-plugin-search: https://github.com/emersonbottero/vitepress-plugin-search
@@ -11,7 +11,9 @@ import fs from 'fs';
 import path from 'path';
 import MarkdownIt from 'markdown-it';
 import MarkdownItAnchor from 'markdown-it-anchor';
-import { load as cheerioParse } from 'cheerio';
+import { parseDocument } from 'htmlparser2';
+import { selectAll } from 'css-select';
+import { textContent } from 'domutils';
 
 const slugify = (str) => {
   return (
@@ -188,23 +190,23 @@ const readMarkdown = (fileName) => {
   const markdownItHTML = markdownIt.render(markdownStrippedOfFrontmatter);
 
   /**
-   * Use cheerio to parse the the HTML in order to access markup.
+   * Parse the HTML in order to access markup.
    */
-  const cheerio = cheerioParse(markdownItHTML);
+  const document = parseDocument(markdownItHTML);
 
   /**
-   * Map each header from the cheerio HTML to an object containg data about the header.
+   * Map each header from the parsed HTML to an object containg data about the header.
    */
-  const headers = Array.from(cheerio('.header-anchor')).map((anchor) => {
+  const headers = selectAll('.header-anchor', document).map((anchor) => {
     /**
      * Store if the heading is the h1 which should be the page name
      */
-    const self = cheerio(anchor).parent()[0].name === 'h1';
+    const self = anchor.parent.name === 'h1';
 
     /**
      * Get the text of the anchor
      */
-    const text = cheerio(anchor).text().split('<')[0].trim();
+    const text = textContent(anchor).split('<')[0].trim();
 
     /**
      * Create the hash of the anchor but split out a question mark for out FAQ headings
@@ -228,14 +230,14 @@ const readMarkdown = (fileName) => {
   /**
    * Get an array of types from each property block
    */
-  const types = Array.from(cheerio('blockquote ul li strong')).reduce((reducer, element) => {
+  const types = selectAll('blockquote ul li strong', document).reduce((reducer, element) => {
     /**
      * Get the inner text of a property block list item
      */
-    const text = cheerio(element).text().split(':')[0];
+    const text = textContent(element).split(':')[0];
 
     if (text === 'Type') {
-      const type = cheerio(element).parent().text().split(': ')[1];
+      const type = textContent(element.parent).split(': ')[1];
 
       reducer.push(type);
     }
@@ -246,15 +248,15 @@ const readMarkdown = (fileName) => {
   /**
    * Construct a type model for a property block
    */
-  const model = Array.from(cheerio('blockquote h3')).reduce((reducer, element, index) => {
+  const model = selectAll('blockquote h3', document).reduce((reducer, element, index) => {
     /**
      * Get the header text of a property block
      */
-    const header = cheerio(element).text();
+    const header = textContent(element);
     /**
      * Get the name of the header
      */
-    const name = cheerio(element).text().split('<')[0].trim();
+    const name = header.split('<')[0].trim();
     /**
      * Get the current value mapped to an anchor
      */
